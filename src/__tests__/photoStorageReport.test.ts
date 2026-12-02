@@ -1,5 +1,6 @@
 import { buildDataUri } from '@/domain/dataUri';
 import { listPhotoRecords, photoStorageReport } from '@/db/photoRepo';
+import { createCommissioning, updateCommissioning } from '@/db/commissioningRepo';
 import { createDefect, createSite } from '@/db/repo';
 import { openMigrated, type NodeSqliteDb } from './support/nodeSqlite';
 
@@ -88,5 +89,31 @@ describe('photoStorageReport with photographs kept inline', () => {
     // browser-kept photograph out of the report rather than reporting it.
     await defectWith([jpeg]);
     expect((await listPhotoRecords()).map((r) => r.path)).toEqual([jpeg]);
+  });
+});
+
+describe('photographs on a commissioning report', () => {
+  it('are counted as held, so the report does not call their files unreferenced or lose them', async () => {
+    // A commissioning report keeps each photograph with its slot and caption,
+    // not as a bare path, and is read here like the defects and asset events.
+    const r = await createCommissioning({ siteId: 'site-1', premisesName: 'An Example Building', premisesAddress: '1 Sample Street' });
+    await updateCommissioning(r.id, {
+      photos: [
+        { id: 'p1', slot: 'new-panel-open', path: 'photos/20261120-0900-report-p1.jpg', caption: 'Door open', takenAt: '2026-11-19T23:00:00.000Z' },
+        { id: 'p2', slot: 'other', path: jpeg, caption: '', takenAt: '2026-11-19T23:05:00.000Z' },
+        { id: 'p3', slot: 'other', path: 'file:///cache/ImagePicker/x.jpg', caption: '', takenAt: '' },
+      ],
+    });
+
+    const records = await listPhotoRecords();
+    expect(records.map((p) => [p.subject, p.subjectId, p.path, p.caption])).toEqual([
+      ['report', r.id, 'photos/20261120-0900-report-p1.jpg', 'Door open'],
+      ['report', r.id, jpeg, undefined],
+    ]);
+
+    const report = await photoStorageReport([{ path: 'photos/20261120-0900-report-p1.jpg', byteSize: 2000 }]);
+    expect(report.count).toBe(2);
+    expect(report.missing).toEqual([]);
+    expect(report.unreferenced).toEqual([]);
   });
 });

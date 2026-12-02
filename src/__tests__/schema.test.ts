@@ -79,6 +79,8 @@ describe('migrations', () => {
       'credit_note', 'clock_entry',
       // v24: the office's asset types, and the register changes made on the phone.
       'simpro_asset_type', 'asset_change',
+      // v42: commissioning reports for service works.
+      'commissioning',
     ]) {
       expect({ table, present: present.has(table) }).toEqual({ table, present: true });
     }

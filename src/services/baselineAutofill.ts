@@ -1,6 +1,6 @@
 import type { Point, Site, Zone } from '@/domain/types';
 import { DEVICE_TYPE_LABEL } from '@/parsers/deviceType';
-import type { BaselineData } from '@/domain/baseline';
+import type { BaselineData, ZoneTestRow } from '@/domain/baseline';
 import { addZoneRow } from '@/domain/baseline';
 
 /**
@@ -131,8 +131,31 @@ export function autofillBaseline(current: BaselineData, src: AutofillSource): Au
   if (src.standbyHours !== undefined) setIfBlank('batteryStandbyHours', String(src.standbyHours), 'Battery standby hours');
 
   // Zone test table, derived from the imported device list.
+  const zones = fillZoneRows(b.zoneResults, src.points);
+  b.zoneResults = zones.rows;
+  filled.push(...zones.filled);
+
+  return { baseline: b, filled };
+}
+
+/**
+ * The zone test table filled from an imported device list.
+ *
+ * Rows are added for zones past the end of the table, up to the highest zone
+ * that has devices, so the fill covers the whole panel rather than the first
+ * 32. Only blank rows are filled: a row with anything typed in it is the
+ * technician's and is left exactly as it is. Shared by the baseline form and
+ * the commissioning report, so the two tables can never be filled two ways.
+ */
+export function fillZoneRows(
+  current: readonly ZoneTestRow[],
+  points: readonly Point[],
+): { rows: ZoneTestRow[]; filled: string[] } {
+  let rows = current.map((z) => ({ ...z }));
+  const filled: string[] = [];
+
   const byZone = new Map<number, Point[]>();
-  for (const p of src.points) {
+  for (const p of points) {
     if (p.zoneNumber === undefined || p.zoneNumber === null || p.unused) continue;
     const arr = byZone.get(p.zoneNumber) ?? [];
     arr.push(p);
@@ -142,17 +165,17 @@ export function autofillBaseline(current: BaselineData, src: AutofillSource): Au
   // Rows for zones past the end of the table, up to the highest zone that has
   // devices, so the fill covers the whole panel rather than the first 32.
   const highest = Math.min(ZONE_FILL_LIMIT, Math.max(0, ...byZone.keys()));
-  const lastRow = () => b.zoneResults.reduce((top, r) => Math.max(top, r.zone), 0);
-  const rowsBefore = b.zoneResults.length;
-  while (lastRow() < highest) b.zoneResults = addZoneRow(b.zoneResults);
-  const rowsAdded = b.zoneResults.length - rowsBefore;
+  const lastRow = () => rows.reduce((top, r) => Math.max(top, r.zone), 0);
+  const rowsBefore = rows.length;
+  while (lastRow() < highest) rows = addZoneRow(rows);
+  const rowsAdded = rows.length - rowsBefore;
 
   let zonesFilled = 0;
-  for (const row of b.zoneResults) {
-    const points = byZone.get(row.zone);
-    if (!points?.length) continue;
+  for (const row of rows) {
+    const zonePoints = byZone.get(row.zone);
+    if (!zonePoints?.length) continue;
     if (row.qty.trim() || row.deviceTypes.trim()) continue;
-    const { qty, description } = describeZoneDevices(points);
+    const { qty, description } = describeZoneDevices(zonePoints);
     row.qty = String(qty);
     row.deviceTypes = description;
     zonesFilled++;
@@ -166,5 +189,5 @@ export function autofillBaseline(current: BaselineData, src: AutofillSource): Au
     filled.push(`${beyond.length} zone${beyond.length === 1 ? '' : 's'} above ${ZONE_FILL_LIMIT} not filled: check the import`);
   }
 
-  return { baseline: b, filled };
+  return { rows, filled };
 }

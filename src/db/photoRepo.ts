@@ -5,9 +5,9 @@ import { PHOTO_DIR, reconcilePhotos, type PhotoRef, type StorageReport } from '@
 /**
  * Every photograph the app believes it holds.
  *
- * Photographs are attached to defects and to asset timeline events, and both
- * store them as a JSON array of paths on the row rather than in a table of
- * their own. That is fine for reading one record, and no use at all for the
+ * Photographs are attached to defects, to asset timeline events and to
+ * commissioning reports, and each stores them as JSON on the row rather than
+ * in a table of their own. That is fine for reading one record, and no use at all for the
  * question that matters here — is everything still on the device? — so this
  * gathers them.
  *
@@ -21,6 +21,19 @@ function paths(raw: string | null): string[] {
   try {
     const parsed = JSON.parse(raw) as unknown;
     return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A commissioning report's photo list: { path, caption, takenAt } objects. */
+function reportPhotos(raw: string | null): { path: string; caption?: string; takenAt?: string }[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((p): p is { path: string; caption?: string; takenAt?: string } =>
+      !!p && typeof p === 'object' && typeof (p as { path?: unknown }).path === 'string');
   } catch {
     return [];
   }
@@ -56,6 +69,22 @@ export async function listPhotoRecords(): Promise<PhotoRef[]> {
   for (const e of events) {
     for (const path of paths(e.photos).filter(ours)) {
       out.push({ id: `${e.id}:${path}`, subject: 'asset', subjectId: e.assetId, path, takenAt: e.occurredAt });
+    }
+  }
+
+  // Commissioning reports keep their photographs as objects with a slot and a
+  // caption rather than bare paths. Left out of this list, every one of them
+  // would be reported as a file nothing references.
+  const reports = await db.getAllAsync<{ id: string; photos: string | null; createdAt: string }>(
+    "SELECT id, photos, createdAt FROM commissioning WHERE photos != '[]'",
+  );
+  for (const r of reports) {
+    for (const photo of reportPhotos(r.photos)) {
+      if (!ours(photo.path)) continue;
+      out.push({
+        id: `${r.id}:${photo.path}`, subject: 'report', subjectId: r.id, path: photo.path,
+        caption: photo.caption || undefined, takenAt: photo.takenAt || r.createdAt,
+      });
     }
   }
 

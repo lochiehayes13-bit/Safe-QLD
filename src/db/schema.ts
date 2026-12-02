@@ -40,6 +40,7 @@ import { MIGRATION_V38 } from './schemaV38';
 import { MIGRATION_V39 } from './schemaV39';
 import { MIGRATION_V40 } from './schemaV40';
 import { MIGRATION_V41 } from './schemaV41';
+import { MIGRATION_V42 } from './schemaV42';
 
 export const MIGRATIONS: string[] = [
   // v1 — initial schema
@@ -419,6 +420,10 @@ export const MIGRATIONS: string[] = [
   // v41 — the unpaid break a timesheet was submitted with, so changing the
   // setting later leaves weeks payroll already has as they were
   MIGRATION_V41,
+
+  // v42 — commissioning reports for service works (FIP, detection, EWIS),
+  // kept with the job they were done under and the revisions they went out as
+  MIGRATION_V42,
 ];
 
 /**

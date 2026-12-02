@@ -13,6 +13,7 @@ import { impairmentNoticeHtml } from '@/export/impairmentNotice';
 import { occupierStatementHtml, type OccupierStatementInput } from '@/export/occupierStatement';
 import { timesheetDocumentHtml } from '@/export/timesheetDocument';
 import { causeEffectHtml, serviceReportHtml } from '@/export/pdf';
+import { commissioningHtml, commissioningPageBox } from '@/export/commissioning';
 import { quoteDocumentHtml } from '@/export/quoteDocument';
 import { routineServiceReportHtml } from '@/export/routineServiceReport';
 import { swmsHtml } from '@/export/swms';
@@ -20,6 +21,7 @@ import { printableDocument } from '@/export/webFiles';
 import { zoneChartHtml } from '@/export/zoneChart';
 
 import { formatTag } from '@/domain/assetTag';
+import { emptyCommissioning } from '@/domain/commissioning';
 import { emptyForm72 } from '@/domain/form72';
 import { OCCUPIER_STATEMENT_INSTALLATIONS, type OccupierStatementRow } from '@/domain/qldCompliance';
 import { DEFAULT_EXCLUSIONS, DEFAULT_VALIDITY_DAYS, type Quote, type QuoteLine } from '@/domain/quote';
@@ -204,6 +206,26 @@ const zoneChart: ZoneChart = {
   totalZones: 20, totalDevices: 60, untexted: [], orphanedPoints: 0,
 };
 
+/*
+ * A commissioning report with something in every part it prints, so the
+ * builder takes its real path: a detection job with a zone table and a
+ * completed revision, which prints no draft box.
+ */
+const commissioning = {
+  ...emptyCommissioning({
+    id: 'c1', now: AT, premisesName: 'An Example Building', premisesAddress: '12 Example Street, Ipswich QLD 4305',
+    jobExternalId: '38412', workTypes: ['detection'], testerNames: 'A Technician',
+  }),
+  detection: [{
+    id: 'd1', zone: '3', location: 'Level 3 corridor', oldType: 'Smoke (Photo)', newType: 'Smoke (Photo)', qty: '6',
+    reason: 'end-of-life' as const, dateCode: '2014', tested: 'YES' as const, note: '',
+  }],
+  zoneResults: [{ zone: 3, qty: '6', deviceTypes: '6 smoke' }],
+  status: 'issued' as const,
+  revision: 1,
+  issuedAt: AT,
+};
+
 const labelStock = LABEL_STOCKS[0]!;
 
 /*
@@ -365,6 +387,20 @@ const DOCUMENTS: DocumentRow[] = [
     pageRules: 1,
   },
   {
+    name: 'commissioning report',
+    file: 'commissioning.ts',
+    html: () => commissioningHtml({ record: commissioning, companyName: 'Safe QLD Fire Protection', generatedAt: AT }),
+    furniture: 'full',
+    /*
+     * Its own page box, through the `page` option, because it carries the
+     * running foot — the job number and "Page x of y" — in @page margin boxes,
+     * and a 14mm bottom margin to give that line room. Read whole, nested
+     * margin rules included, by pageRules below.
+     */
+    page: commissioningPageBox(commissioning),
+    pageRules: 1,
+  },
+  {
     name: 'Form 72',
     file: 'form72.ts',
     html: () => form72Html({
@@ -484,14 +520,30 @@ function bodyOf(html: string): string {
   return html.slice(html.indexOf('<body>'));
 }
 
-/** Every `@page` declaration in the stylesheet, in cascade order. */
+/**
+ * Every `@page` declaration in the stylesheet, in cascade order.
+ *
+ * Read to its balancing brace rather than to the first `}`, because a page box
+ * may carry margin rules of its own (`@bottom-right { content: … }`, the
+ * commissioning report's running foot), and stopping at the first closing
+ * brace would read half a rule and call it the page box.
+ */
 function pageRules(html: string): string[] {
+  const css = styles(html);
   const out: string[] = [];
-  const re = /@page\s*\{([^}]*)\}/g;
-  let m: RegExpExecArray | null = re.exec(styles(html));
+  const re = /@page\s*\{/g;
+  let m: RegExpExecArray | null = re.exec(css);
   while (m) {
-    out.push((m[1] ?? '').trim().replace(/\s+/g, ' '));
-    m = re.exec(styles(html));
+    const start = m.index + m[0].length;
+    let depth = 1;
+    let i = start;
+    for (; i < css.length && depth > 0; i++) {
+      if (css[i] === '{') depth++;
+      else if (css[i] === '}') depth--;
+    }
+    out.push(css.slice(start, i - 1).trim().replace(/\s+/g, ' '));
+    re.lastIndex = i;
+    m = re.exec(css);
   }
   return out;
 }

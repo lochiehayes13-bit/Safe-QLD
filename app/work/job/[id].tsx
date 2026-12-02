@@ -40,6 +40,7 @@ import { useTheme } from '@/theme';
 import { animateNextLayout } from '@/components/motion';
 import { Banner, Button, Card, Chip, Field, H2, Label, Rowed, Screen, SearchBox, Segmented, StatTile, StatusPill, Txt } from '@/components/ui';
 import { RecordGate } from '@/components/RecordGate';
+import { JobCommissioningButton } from '@/components/commissioning/JobCommissioningButton';
 import { SignaturePad } from '@/components/SignaturePad';
 import { describeActionFailure, describeLoadFailure } from '@/domain/loadFailure';
 import { showAlert } from '@/components/alert';
@@ -924,6 +925,23 @@ export default function JobScreen() {
             })}
           />
         ) : null}
+
+        {/*
+          * The commissioning report for FIP, detection and EWIS works, beside
+          * the Form 72. Shown whether or not the site resolved: a panel
+          * replacement at a building the phone has never synced still needs
+          * its report, and the report holds its own premises and address.
+          * The button opens the job's report where there is one, starts one
+          * filled from this job where there is not, and says where the PDF
+          * has got to.
+          */}
+        <JobCommissioningButton
+          job={job}
+          onOpen={(reportId, filled) => router.push({
+            pathname: '/commissioning/[id]',
+            params: filled?.length ? { id: reportId, filled: filled.join('\n') } : { id: reportId },
+          })}
+        />
 
         {job.notes ? (
           <>

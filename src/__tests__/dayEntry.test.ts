@@ -49,6 +49,8 @@ describe('the screens that take a date', () => {
     'app/report/[id].tsx',
     'app/occupier/[id].tsx',
     'app/baseline/[id].tsx',
+    // The commissioning report's date boxes live in its shared fields file.
+    'src/components/commissioning/fields.tsx',
   ];
   const read = (f: string) => readFileSync(join(__dirname, '..', '..', f), 'utf8');
 

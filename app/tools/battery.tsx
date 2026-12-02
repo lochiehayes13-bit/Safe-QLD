@@ -12,10 +12,11 @@ import {
   type Issue,
 } from '@/calc/battery';
 import {
-  draftFromFigures, figureText, hasLoadFigures, loadFromDraft, loadsFromDrafts, parseFigure,
+  draftFromFigures, figureText, hasLoadFigures, loadsFromDrafts, parseFigure,
   type LoadDraft,
 } from '@/calc/batteryLoads';
 import { VESDA_PSUS, vesdaDevices, vesdaSupplyNote, type VesdaDevice, type VesdaPsu } from '@/calc/vesda';
+import { BatteryLoadRow as LoadRow } from '@/components/BatteryLoadRow';
 import { DevicePicker } from '@/components/DevicePicker';
 import type { CatalogueItem } from '@/db/catalogueRepo';
 import { useTheme } from '@/theme';
@@ -85,11 +86,25 @@ export default function BatteryCalculatorScreen() {
    * an installed battery also means the answer wanted is the service one — is
    * what is in there big enough — not the design one.
    */
-  const params = useLocalSearchParams<{ quiescentA?: string; alarmA?: string; installedAh?: string; from?: string }>();
+  const params = useLocalSearchParams<{
+    quiescentA?: string; alarmA?: string; installedAh?: string; from?: string;
+    /*
+     * The rest of the record's basis, where it has one (the commissioning
+     * report does): '1' or '0' for a monitored supply failure, the alarm period
+     * in minutes, and the L it sized with. Without them the screen's own
+     * starting values (24 h, 30 min, 1.25) answered a different question from
+     * the record's, and the same readings gave opposite verdicts.
+     */
+    monitored?: string; alarmMinutes?: string; L?: string;
+    /** Where the figures came from: 'commissioning', or the baseline record when absent. */
+    source?: string;
+  }>();
   const handed = {
     quiescent: handedOver(params.quiescentA),
     alarm: handedOver(params.alarmA),
     installed: handedOver(params.installedAh),
+    alarmMinutes: handedOver(params.alarmMinutes),
+    L: parseFigure(params.L) === L_IN_SERVICE ? L_IN_SERVICE : L_DESIGN,
   };
   const fromBaseline = handed.quiescent !== undefined && handed.alarm !== undefined;
 
@@ -97,9 +112,9 @@ export default function BatteryCalculatorScreen() {
   const [drafts, setDrafts] = useState<LoadDraft[]>(
     fromBaseline ? () => measuredLoads(handed.quiescent!, handed.alarm!) : [],
   );
-  const [monitored, setMonitored] = useState(true);
-  const [alarmMinutes, setAlarmMinutes] = useState('30');
-  const [ageing, setAgeing] = useState(L_DESIGN);
+  const [monitored, setMonitored] = useState(params.monitored !== '0');
+  const [alarmMinutes, setAlarmMinutes] = useState(handed.alarmMinutes !== undefined ? figureText(handed.alarmMinutes) : '30');
+  const [ageing, setAgeing] = useState(handed.L);
   const [installedAh, setInstalledAh] = useState(handed.installed !== undefined ? figureText(handed.installed) : '');
   const [panelMaxAh, setPanelMaxAh] = useState('');
   const [psuOutput, setPsuOutput] = useState('');
@@ -183,8 +198,11 @@ export default function BatteryCalculatorScreen() {
         {fromBaseline ? (
           <Banner
             tone="info"
-            title="Filled from the baseline record"
-            body={`Currents from the baseline${params.from ? ` for ${params.from}` : ''}. Edits aren't saved back.`}
+            title={`Filled from the ${params.source === 'commissioning' ? 'commissioning report' : 'baseline record'}`}
+            body={params.source === 'commissioning'
+              ? `Currents, battery, standby, alarm period and L from the report${params.from ? ` for ${params.from}` : ''}. `
+                + 'The charger check here is on the next standard size, not the battery fitted. Edits aren\'t saved back.'
+              : `Currents from the baseline${params.from ? ` for ${params.from}` : ''}. Edits aren't saved back.`}
           />
         ) : null}
         <Segmented
@@ -437,63 +455,6 @@ export default function BatteryCalculatorScreen() {
         />
       </Screen>
     </>
-  );
-}
-
-function LoadRow({
-  load,
-  onChange,
-  onRemove,
-  onPickDevice,
-}: {
-  load: LoadDraft;
-  onChange: (patch: Partial<LoadDraft>) => void;
-  onRemove: () => void;
-  onPickDevice: () => void;
-}) {
-  const t = useTheme();
-  const figures = loadFromDraft(load);
-  return (
-    <Card>
-      <Rowed gap={2} align="flex-start">
-        <View style={{ flex: 1 }}>
-          <Field label="Load" value={load.label} onChangeText={(v) => onChange({ label: v })} placeholder="Description" />
-        </View>
-        <Pressable onPress={onRemove} hitSlop={10} style={{ paddingTop: 22 }}>
-          <MaterialCommunityIcons name="close-circle-outline" size={22} color={t.color.textFaint} />
-        </Pressable>
-      </Rowed>
-      <Rowed gap={2} align="flex-start" style={{ marginTop: t.space(2) }}>
-        <View style={{ flex: 0.8 }}>
-          <Field label="Qty" value={load.quantity} onChangeText={(v) => onChange({ quantity: v })} keyboardType="decimal-pad" />
-        </View>
-        <View style={{ flex: 1.1 }}>
-          <Field
-            label="Standby"
-            value={load.standbyMa}
-            onChangeText={(v) => onChange({ standbyMa: v })}
-            keyboardType="decimal-pad"
-            suffix="mA"
-          />
-        </View>
-        <View style={{ flex: 1.1 }}>
-          <Field
-            label="Alarm"
-            value={load.alarmMa}
-            onChangeText={(v) => onChange({ alarmMa: v })}
-            keyboardType="decimal-pad"
-            suffix="mA"
-          />
-        </View>
-      </Rowed>
-      {load.note ? <Txt size="xs" tone="faint" style={{ marginTop: 6 }}>{load.note}</Txt> : null}
-      <Rowed style={{ justifyContent: 'space-between', marginTop: 6 }}>
-        <Txt size="xs" tone="faint" style={{ flex: 1 }}>
-          Subtotal {(figures.quantity * figures.standbyMa).toFixed(1)} mA standby · {(figures.quantity * figures.alarmMa).toFixed(1)} mA alarm
-        </Txt>
-        <Button title="From catalogue" variant="ghost" compact onPress={onPickDevice} />
-      </Rowed>
-    </Card>
   );
 }
 

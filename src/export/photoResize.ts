@@ -1,5 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { CAPTURE_QUALITY, MAX_DIMENSION, shrinkTarget } from '@/domain/photoStore';
+import { isDataUri } from '@/domain/dataUri';
+import { CAPTURE_QUALITY, DOCUMENT_PHOTO_MAX, MAX_DIMENSION, shrinkTarget } from '@/domain/photoStore';
 
 /**
  * Brings a captured photograph down to the size the app said it would keep.
@@ -51,6 +52,38 @@ export async function shrinkForStorage(asset: {
       compress: CAPTURE_QUALITY,
       format: SaveFormat.JPEG,
     });
+    return saved.uri || uri;
+  } catch {
+    return uri;
+  }
+}
+
+/**
+ * A smaller copy of a kept photograph, for printing into a document.
+ *
+ * The same two rules as shrinkForStorage. It never fails a document: anything
+ * that goes wrong hands the original back, because a large PDF is better than
+ * one with a photograph missing. And it never enlarges or re-encodes a
+ * photograph already inside the cap.
+ *
+ * The copy goes to the cache, not over the kept file: the photograph on the
+ * record stays at the size it was kept at, and only the document gets the
+ * smaller one.
+ *
+ * A data URI is handed back as it is. That is the browser build's stored
+ * photograph, already capped at 1280 px when it was kept, and reading its size
+ * would mean decoding it for nothing.
+ */
+export async function shrinkForDocument(uri: string): Promise<string> {
+  if (!uri || isDataUri(uri)) return uri;
+  try {
+    const original = await ImageManipulator.manipulate(uri).renderAsync();
+    const target = shrinkTarget(original.width, original.height, DOCUMENT_PHOTO_MAX);
+    if (!target) return uri;
+    const rendered = await ImageManipulator.manipulate(uri)
+      .resize({ width: target.width, height: target.height })
+      .renderAsync();
+    const saved = await rendered.saveAsync({ compress: CAPTURE_QUALITY, format: SaveFormat.JPEG });
     return saved.uri || uri;
   } catch {
     return uri;

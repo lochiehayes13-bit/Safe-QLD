@@ -10,7 +10,7 @@ import { Reveal } from '@/components/motion';
 /**
  * Work hub — everything that produces a record the office needs.
  *
- * The nine badges are nine counts in one statement. They were nine whole
+ * The badges are counts in one statement, one per badge. They were nine whole
  * tables read into memory to be measured with `.length`: every service report
  * with the technician's signature in it, every baseline with its zone
  * results, five hundred jobs with their descriptions — all of it thrown away
@@ -18,7 +18,7 @@ import { Reveal } from '@/components/motion';
  */
 const NO_COUNTS: WorkHubCounts = {
   jobsOpen: 0, reportsDraft: 0, defectsOpen: 0, timesheetsDraft: 0, baselines: 0,
-  purchasesDraft: 0, impairmentsOpen: 0, restock: 0, promisesOpen: 0,
+  purchasesDraft: 0, impairmentsOpen: 0, restock: 0, promisesOpen: 0, commissioningDraft: 0,
 };
 
 export default function WorkScreen() {
@@ -56,6 +56,7 @@ export default function WorkScreen() {
         { label: 'Test sheets', sub: 'By site and date', icon: 'file-document-outline', href: '/work/reports', badge: counts.reportsDraft },
         { label: 'Quotes', sub: 'Your quotes and when they lapse', icon: 'file-sign', href: '/quotes' },
         { label: 'Occupier statements', sub: 'Every site, closest deadline first', icon: 'file-certificate-outline', href: '/occupier' },
+        { label: 'Commissioning reports', sub: 'FIP, detection and EWIS works', icon: 'clipboard-check-multiple-outline', href: '/commissioning', badge: counts.commissioningDraft },
         { label: 'Baseline data', sub: 'Commissioning records', icon: 'clipboard-text-outline', href: '/work/baselines', badge: counts.baselines },
       ],
     },

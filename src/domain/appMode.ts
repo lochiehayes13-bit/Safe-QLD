@@ -1048,6 +1048,24 @@ export const DESTINATIONS: readonly Destination[] = [
       + 'means anything.',
   },
   {
+    route: '/commissioning', file: 'app/commissioning/index.tsx',
+    opensVia: 'src/components/commissioning/CommissioningCard.tsx',
+    tab: 'work', section: 'Records',
+    label: 'Commissioning reports', modes: BOTH, openedFrom: ['/work', '/shortcuts'],
+    blurb: 'FIP, detection and EWIS works. Drafts first, then the ones still to send.',
+    terms: [
+      'commissioning', 'commissioning report', 'fip replacement', 'panel replacement', 'new panel',
+      'detector replacement', 'ewis', 'ows', 'amplifier', 'load sizing',
+    ],
+  },
+  {
+    route: '/commissioning/[id]', file: 'app/commissioning/[id].tsx', tab: 'work', section: 'Records',
+    label: 'Commissioning report', needsContext: true, modes: BOTH,
+    openedFrom: ['/commissioning', '/work/job/[id]'],
+    blurb: 'One report: the works, the load sizing and the sign-off. Complete sends it to the job and Lochie.',
+    terms: ['commissioning report', 'battery sizing', 'speaker impedance', 'sign off', 'zone test'],
+  },
+  {
     route: '/work/needs', file: 'app/work/needs.tsx', tab: 'work', section: 'Parts and stock',
     label: 'Things I need', modes: BOTH, openedFrom: ['/work', '/shortcuts'],
     blurb: 'Parts to get, now and for coming work.',

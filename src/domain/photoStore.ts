@@ -115,6 +115,17 @@ export function photoPath(fileName: string): string {
 export const CAPTURE_QUALITY = 0.6;
 export const MAX_DIMENSION = 2048;
 
+/**
+ * The long edge a photograph is printed at inside a document.
+ *
+ * A kept photograph is up to 2048 px, which is right for evidence and wrong
+ * for a PDF: a commissioning report carries a dozen of them, goes onto the
+ * Simpro job over the site's mobile signal and lands in an inbox. Printed at
+ * half a page wide, 1280 px is still well past what the paper shows, at about
+ * a third of the bytes. The copy kept on the phone is untouched.
+ */
+export const DOCUMENT_PHOTO_MAX = 1280;
+
 /** Bytes above which a photograph is worth flagging as unusually large. */
 export const LARGE_PHOTO_BYTES = 6_000_000;
 

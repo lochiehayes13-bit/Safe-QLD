@@ -524,7 +524,7 @@ export async function jobSummariesByExternalIds(externalIds: readonly string[]):
   );
 }
 
-/** The nine numbers on the Work hub's tiles. */
+/** The numbers on the Work hub's tiles. */
 export interface WorkHubCounts {
   jobsOpen: number;
   reportsDraft: number;
@@ -535,6 +535,8 @@ export interface WorkHubCounts {
   impairmentsOpen: number;
   restock: number;
   promisesOpen: number;
+  /** Commissioning reports not yet completed. */
+  commissioningDraft: number;
 }
 
 /**
@@ -544,8 +546,8 @@ export interface WorkHubCounts {
  * taking the length of what came back — five hundred jobs with their
  * descriptions, every service report with the technician's signature in it as
  * a data URI, every baseline with its zone results, every timesheet with its
- * week of entries — to draw nine integers, on every focus. One statement, nine
- * counts, no rows.
+ * week of entries — to draw nine integers, on every focus. One statement, one
+ * count per badge, no rows. The commissioning drafts are the tenth.
  *
  * The jobs badge counts open work the way the Jobs screen's Open tab does.
  * It used to count what was not complete inside the newest five hundred rows,
@@ -564,11 +566,12 @@ export async function workHubCounts(): Promise<WorkHubCounts> {
        (SELECT COUNT(*) FROM purchase_request WHERE status = 'draft') AS purchasesDraft,
        (SELECT COUNT(*) FROM impairment WHERE restoredAt IS NULL) AS impairmentsOpen,
        (SELECT COUNT(*) FROM stock_item WHERE quantity <= minimum) AS restock,
-       (SELECT COUNT(*) FROM promise WHERE completedAt IS NULL) AS promisesOpen`,
+       (SELECT COUNT(*) FROM promise WHERE completedAt IS NULL) AS promisesOpen,
+       (SELECT COUNT(*) FROM commissioning WHERE status = 'draft') AS commissioningDraft`,
   );
   return row ?? {
     jobsOpen: 0, reportsDraft: 0, defectsOpen: 0, timesheetsDraft: 0, baselines: 0,
-    purchasesDraft: 0, impairmentsOpen: 0, restock: 0, promisesOpen: 0,
+    purchasesDraft: 0, impairmentsOpen: 0, restock: 0, promisesOpen: 0, commissioningDraft: 0,
   };
 }
 

@@ -52,6 +52,19 @@ same dimensions as the supplied original. Baseline data fills its zone table
 straight from the imported device list rather than being transcribed 32 rows at
 a time.
 
+**Commissioning reports.** The baseline sheet cut to service works: a FIP
+replaced or newly installed, detectors replaced, an EWIS or OWS replaced or
+added. Started from the job card, it arrives with the site, the job and the
+works it can read off the job name, and shows only the sections those works
+need. The FIP and ECP batteries are sized live by the battery calculator from
+the currents measured on site; each speaker circuit's impedance is checked
+against its taps (Z = V² ÷ P) and each amplifier's loading against its rating,
+with the tolerance and the loading guide labelled as Safe QLD guides rather
+than figures from a standard. Complete locks it, builds the PDF on the
+letterhead with the photographs, queues it onto the Simpro job and opens an
+email to Lochie with it attached. A change afterwards goes out as a new
+revision, with the reason.
+
 **Calculators.** Battery sizing to the Australian formula, VESDA sizing, cable
 volt drop, Ohm's law and power, unit conversion, resistor decoding, device
 addressing, and an end-of-line reference. Each shows its working and cites its

@@ -1,4 +1,6 @@
-import { STROKE_WIDTH, hasInk, roundCoord, strokePath, strokesToSvg, svgDataUri } from '@/domain/signature';
+import {
+  STROKE_WIDTH, hasInk, roundCoord, strokePath, strokesToSvg, svgDataUri, svgFromDataUri, withInk,
+} from '@/domain/signature';
 
 /**
  * The signature file the office receives.
@@ -48,5 +50,23 @@ describe('the SVG document', () => {
   it('wraps as a data URI for the PDF, and wraps nothing as nothing', () => {
     expect(svgDataUri('<svg/>')).toBe('data:image/svg+xml;utf8,%3Csvg%2F%3E');
     expect(svgDataUri(undefined)).toBeUndefined();
+  });
+});
+
+describe('a stored signature drawn on the phone', () => {
+  it('gets the document back out of its data URI, since Image cannot draw SVG', () => {
+    const svg = strokesToSvg([[{ x: 1, y: 2 }, { x: 3, y: 4 }]], 100, 50)!;
+    expect(svgFromDataUri(svgDataUri(svg))).toBe(svg);
+    expect(svgFromDataUri('data:image/png;base64,AAAA')).toBeUndefined();
+    expect(svgFromDataUri('data:image/svg+xml;utf8,%E0%A4%A')).toBeUndefined();
+    expect(svgFromDataUri('')).toBeUndefined();
+    expect(svgFromDataUri(undefined)).toBeUndefined();
+  });
+
+  it('draws the ink in the screen\'s text colour', () => {
+    const svg = strokesToSvg([[{ x: 1, y: 2 }], [{ x: 3, y: 4 }]], 100, 50)!;
+    const inked = withInk(svg, '#E8ECF1');
+    expect(inked).not.toContain('stroke="black"');
+    expect(inked.match(/stroke="#E8ECF1"/g)).toHaveLength(2);
   });
 });

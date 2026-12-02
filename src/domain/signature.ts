@@ -56,7 +56,36 @@ export function strokesToSvg(strokes: readonly Stroke[], width: number, height: 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${paths}</svg>`;
 }
 
+const SVG_URI_PREFIX = 'data:image/svg+xml;utf8,';
+
 /** The same signature as a data URI, for an <img> in a PDF. */
 export function svgDataUri(svg: string | undefined): string | undefined {
-  return svg ? `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` : undefined;
+  return svg ? `${SVG_URI_PREFIX}${encodeURIComponent(svg)}` : undefined;
+}
+
+/**
+ * The SVG document back out of a stored signature's data URI, for drawing it
+ * on the phone.
+ *
+ * react-native's Image cannot draw SVG on iOS or Android, so a stored
+ * signature shown through it was an empty box; react-native-svg draws the
+ * document itself. Undefined for anything svgDataUri did not make.
+ */
+export function svgFromDataUri(uri: string | undefined): string | undefined {
+  if (!uri?.startsWith(SVG_URI_PREFIX)) return undefined;
+  try {
+    const svg = decodeURIComponent(uri.slice(SVG_URI_PREFIX.length));
+    return svg.trimStart().startsWith('<svg') ? svg : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The document with its ink in another colour. Stored ink is black for the
+ * white printed page; on the app's dark screen it is drawn in the text colour,
+ * as the pad drew it.
+ */
+export function withInk(svg: string, colour: string): string {
+  return svg.replace(/stroke="black"/g, `stroke="${colour}"`);
 }
